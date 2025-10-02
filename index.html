@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Supply and Demand Interactive</title>
+<style>
+  body {
+    font-family: Arial, sans-serif;
+    max-width: 600px;
+    margin: 1rem auto;
+    padding: 0 1rem;
+    text-align: center;
+  }
+  svg {
+    border: 1px solid #ccc;
+    background: #f9f9f9;
+    margin-bottom: 1rem;
+    width: 100%;
+    height: 300px;
+  }
+  .slider-container {
+    margin: 1rem 0;
+  }
+  label {
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+  output {
+    font-weight: bold;
+  }
+</style>
+</head>
+<body>
+<h2>Supply and Demand Interactive</h2>
+<p>Adjust the sliders to shift the demand and supply curves and see how equilibrium changes.</p>
+
+<svg viewBox="0 0 300 300" aria-label="Supply and demand graph">
+  <!-- Axes -->
+  <line x1="40" y1="260" x2="260" y2="260" stroke="black" stroke-width="2" /> <!-- Quantity axis -->
+  <line x1="40" y1="260" x2="40" y2="40" stroke="black" stroke-width="2" /> <!-- Price axis -->
+
+  <!-- Labels -->
+  <text x="265" y="265" font-size="12" fill="black">Quantity</text>
+  <text x="10" y="45" font-size="12" fill="black">Price</text>
+
+  <!-- Demand curve -->
+  <path id="demandCurve" d="" stroke="red" stroke-width="3" fill="none" />
+  <text x="210" y="100" fill="red" font-weight="bold">Demand</text>
+
+  <!-- Supply curve -->
+  <path id="supplyCurve" d="" stroke="blue" stroke-width="3" fill="none" />
+  <text x="100" y="70" fill="blue" font-weight="bold">Supply</text>
+
+  <!-- Equilibrium point -->
+  <circle id="equilibriumPoint" cx="0" cy="0" r="6" fill="green" />
+  <text id="equilibriumText" x="0" y="0" font-size="14" fill="green" font-weight="bold"></text>
+</svg>
+
+<div class="slider-container">
+  <label for="demandShift">Demand Shift: <output id="demandVal">0</output></label>
+  <input type="range" id="demandShift" min="-50" max="50" value="0" />
+</div>
+
+<div class="slider-container">
+  <label for="supplyShift">Supply Shift: <output id="supplyVal">0</output></label>
+  <input type="range" id="supplyShift" min="-50" max="50" value="0" />
+</div>
+
+<script>
+  const demandShiftSlider = document.getElementById('demandShift');
+  const supplyShiftSlider = document.getElementById('supplyShift');
+  const demandValOutput = document.getElementById('demandVal');
+  const supplyValOutput = document.getElementById('supplyVal');
+
+  const demandCurve = document.getElementById('demandCurve');
+  const supplyCurve = document.getElementById('supplyCurve');
+  const equilibriumPoint = document.getElementById('equilibriumPoint');
+  const equilibriumText = document.getElementById('equilibriumText');
+
+  // Graph coordinates:
+  // Quantity axis: x from 40 to 260 (220 width)
+  // Price axis: y from 260 (low price) to 40 (high price)
+
+  // Base demand curve (price decreases as quantity increases)
+  // Formula: Price = 260 - Quantity * slopeDemand
+  // We'll invert y to fit SVG coords
+
+  // Base supply curve (price increases as quantity increases)
+  // Formula: Price = 40 + Quantity * slopeSupply
+
+  // Let's define slopes and intercepts in SVG coords for simplicity
+  const quantityMin = 0;
+  const quantityMax = 220; // corresponds to SVG x from 40 to 260
+  const priceMin = 40; // SVG y top (high price)
+  const priceMax = 260; // SVG y bottom (low price)
+
+  // Demand and supply curves in SVG coords, with shifts applied
+  // The shift moves the curves left/right (changing intercept)
+
+  function getDemandPrice(x, shift) {
+    // Base demand slope (negative)
+    const slope = -1;
+    // Shift moves curve horizontally: adding to x changes intercept on price axis
+    return 260 - slope * (x + shift);
+  }
+
+  function getSupplyPrice(x, shift) {
+    // Base supply slope (positive)
+    const slope = 1;
+    return 40 + slope * (x + shift);
+  }
+
+  function plotCurve(getPriceFunc, shift, color) {
+    // Plot curve from quantityMin to quantityMax
+    let path = '';
+    for(let q = 0; q <= quantityMax; q += 5) {
+      let y = getPriceFunc(q, shift);
+      // clamp y between priceMin and priceMax
+      y = Math.min(Math.max(y, priceMin), priceMax);
+      let xSVG = 40 + q;
+      if(q === 0) path += `M${xSVG} ${y}`;
+      else path += ` L${xSVG} ${y}`;
+    }
+    return path;
+  }
+
+  function findEquilibrium(demandShift, supplyShift) {
+    // Equilibrium at quantity q where demand price = supply price
+    // 260 - (q + demandShift) = 40 + (q + supplyShift)
+    // Solve for q:
+    // 260 - q - demandShift = 40 + q + supplyShift
+    // 260 - demandShift - 40 - supplyShift = q + q
+    // (220 - demandShift - supplyShift) = 2q
+    // q = (220 - demandShift - supplyShift)/2
+
+    let q = (220 - demandShift - supplyShift) / 2;
+    // Clamp q to 0 and quantityMax
+    q = Math.min(Math.max(q, 0), quantityMax);
+
+    // Price at equilibrium
+    let p = getDemandPrice(q, demandShift);
+    // Clamp price between priceMin and priceMax
+    p = Math.min(Math.max(p, priceMin), priceMax);
+
+    return { q, p };
+  }
+
+  function update() {
+    const demandShift = Number(demandShiftSlider.value);
+    const supplyShift = Number(supplyShiftSlider.value);
+
+    demandValOutput.textContent = demandShift;
+    supplyValOutput.textContent = supplyShift;
+
+    // Update curves
+    demandCurve.setAttribute('d', plotCurve(getDemandPrice, demandShift, 'red'));
+    supplyCurve.setAttribute('d', plotCurve(getSupplyPrice, supplyShift, 'blue'));
+
+    // Calculate equilibrium
+    const eq = findEquilibrium(demandShift, supplyShift);
+
+    // Update equilibrium point position
+    equilibriumPoint.setAttribute('cx', 40 + eq.q);
+    equilibriumPoint.setAttribute('cy', eq.p);
+
+    // Update equilibrium text label
+    equilibriumText.setAttribute('x', 40 + eq.q + 10);
+    equilibriumText.setAttribute('y', eq.p - 10);
+    equilibriumText.textContent = `Equilibrium\nP: ${Math.round(300 - eq.p)} Q: ${Math.round(eq.q)}`;
+  }
+
+  demandShiftSlider.addEventListener('input', update);
+  supplyShiftSlider.addEventListener('input', update);
+
+  // Initial render
+  update();
+</script>
+</body>
+</html>
